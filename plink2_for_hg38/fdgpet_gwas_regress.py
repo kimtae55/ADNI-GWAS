@@ -5,7 +5,21 @@ import re
 # ===== Paths =====
 fam_path  = "/Users/taehyo/Local_Document/data_l0ipls/ADNI_MERGED_FINAL/ADNI_qc_final.fam"
 adni_path = "/Users/taehyo/Local_Document/data_l0ipls/Demographic/ADNIMERGE.csv"
+# CN: 518
+# EMCI: 396
+# LMCI: 652
+# AD: 397
 fdg_path  = "/Users/taehyo/Local_Document/data_l0ipls/FDGPET/ADNI_FDGPET_covariates.csv"
+# CN: 286
+# EMCI2AD: 42
+# LMCI2AD: 175
+# AD: 239
+# So, Hai's numbers of 333 CN and 217 AD does not make sense because only 286 has FDG PET data. 
+# My number is:
+# CN: 234
+# EMCI: 38
+# LMCI: 149
+# AD: 201
 
 # ===== Helpers =====
 def str_trim_upper(s):
@@ -193,24 +207,34 @@ FDG_res  = residualize(FDG,  X)
 GWAS_res = residualize(GWAS, X)
 
 dx = C["DX_bl"].astype(str).str.upper().str.strip()
-is_cn = dx.eq("CN")
-is_ad = dx.eq("AD")
 
-FDG_cn,  FDG_ad  = FDG_res.loc[is_cn.values],  FDG_res.loc[is_ad.values]
-GWAS_cn, GWAS_ad = GWAS_res.loc[is_cn.values], GWAS_res.loc[is_ad.values]
+dx_map = {
+    "CN":   dx.eq("CN"),
+    "EMCI": dx.eq("EMCI"),
+    "LMCI": dx.eq("LMCI"),
+    "AD":   dx.eq("AD"),
+}
 
-FDG_cn_z  = zscore_within_group(FDG_cn)
-FDG_ad_z  = zscore_within_group(FDG_ad)
-GWAS_cn_z = zscore_within_group(GWAS_cn)
-GWAS_ad_z = zscore_within_group(GWAS_ad)
+groups = ["CN", "EMCI", "LMCI", "AD"]
 
-FDG_cn_z.to_csv(os.path.join(OUTDIR, "fdg_cn.tsv"),  sep="\t")
-FDG_ad_z.to_csv(os.path.join(OUTDIR, "fdg_ad.tsv"),  sep="\t")
-GWAS_cn_z.to_csv(os.path.join(OUTDIR, "gwas_cn.tsv"), sep="\t")
-GWAS_ad_z.to_csv(os.path.join(OUTDIR, "gwas_ad.tsv"), sep="\t")
+out_shapes = {}
+
+for g in groups:
+    mask = dx_map[g].to_numpy()
+    FDG_g  = FDG_res.loc[mask]
+    GWAS_g = GWAS_res.loc[mask]
+
+    # z-score within diagnostic group
+    FDG_g_z  = zscore_within_group(FDG_g)
+    GWAS_g_z = zscore_within_group(GWAS_g)
+
+    # save
+    FDG_g_z.to_csv(os.path.join(OUTDIR, f"fdg_{g.lower()}.tsv"),  sep="\t")
+    GWAS_g_z.to_csv(os.path.join(OUTDIR, f"gwas_{g.lower()}.tsv"), sep="\t")
+
+    out_shapes[f"FDG_{g}_z"] = FDG_g_z.shape
+    out_shapes[f"GWAS_{g}_z"] = GWAS_g_z.shape
 
 print("\n== Dataset shapes ==")
-print("FDG_cn_z:", FDG_cn_z.shape)
-print("FDG_ad_z:", FDG_ad_z.shape)
-print("GWAS_cn_z:", GWAS_cn_z.shape)
-print("GWAS_ad_z:", GWAS_ad_z.shape)
+for k, v in out_shapes.items():
+    print(f"{k}: {v}")
